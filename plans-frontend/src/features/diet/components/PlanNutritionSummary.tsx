@@ -279,7 +279,7 @@ const PlanNutritionSummary: FC<PlanNutritionSummaryProps> = ({
               <div style={{ height: `${String(focusedHeightPx)}px` }}>
                 <FocusedNutrientPanel
                   nutrient={selectedNutrient}
-                  targetInfo={targetByNutrientId.get(selectedNutrient.nutrientId) ?? null}
+                  targetInfo={targetByNutrientId.get(selectedNutrient.nutrientId)}
                   onClose={() => {
                     onSelectNutrient(selectedNutrient.nutrientId);
                   }}

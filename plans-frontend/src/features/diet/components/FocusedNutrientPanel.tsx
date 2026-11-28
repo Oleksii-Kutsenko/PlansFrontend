@@ -14,7 +14,7 @@ import {
 
 interface FocusedNutrientPanelProps {
   nutrient: PlanSummaryItem;
-  targetInfo: UserNutrientTarget | null;
+  targetInfo: UserNutrientTarget | undefined;
   onClose: () => void;
 }
 
@@ -239,13 +239,9 @@ const FocusedNutrientPanel: FC<FocusedNutrientPanelProps> = ({ nutrient, targetI
 
   const aggregatedIngredients = useMemo(() => aggregateIngredients(nutrient), [nutrient]);
 
-  const hasTarget =
-    (nutrient.targetAmount ?? 0) > 0 ||
-    (nutrient.minAmount ?? 0) > 0 ||
-    (nutrient.maxAmount ?? 0) > 0;
   const isOverTarget =
     (nutrient.maxAmount !== null && nutrient.actualAmount > nutrient.maxAmount) ||
-    ((nutrient.targetAmount ?? 0) > 0 && nutrient.fulfillmentPercent > 100);
+    nutrient.fulfillmentPercent > 100;
   const targetBadgeClass = isOverTarget ? 'bg-warning text-dark' : 'bg-secondary-subtle text-dark';
   const changedDefaults = targetInfo?.isChanged ? formatChangedTargetDefaults(targetInfo) : '';
 
@@ -264,11 +260,9 @@ const FocusedNutrientPanel: FC<FocusedNutrientPanelProps> = ({ nutrient, targetI
           <span className="small text-muted text-nowrap flex-shrink-0">
             {nutrient.actualAmount.toFixed(1)} / {formatSummaryTargetLabel(nutrient)}
           </span>
-          {hasTarget && (
-            <span className={`badge flex-shrink-0 ${targetBadgeClass}`}>
-              {Math.round(nutrient.fulfillmentPercent)}%
-            </span>
-          )}
+          <span className={`badge flex-shrink-0 ${targetBadgeClass}`}>
+            {Math.round(nutrient.fulfillmentPercent)}%
+          </span>
           {targetInfo?.isChanged && (
             <Badge bg="warning" text="dark" className="flex-shrink-0">
               {changedDefaults ? `Custom (default ${changedDefaults})` : 'Custom target'}
