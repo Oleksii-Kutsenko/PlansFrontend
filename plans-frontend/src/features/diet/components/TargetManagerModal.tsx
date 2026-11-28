@@ -1,6 +1,5 @@
-import type { FC, ReactNode } from 'react';
-import { useState } from 'react';
-import { Badge, Button, Form, InputGroup, Modal, Spinner, Table } from 'react-bootstrap';
+import { type FC, type ReactElement, type ReactNode, useState } from 'react';
+import { Badge, Button, ButtonGroup, Form, Modal, Spinner, Table } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 
 import {
@@ -10,11 +9,351 @@ import {
   useUpdateTargetMutation,
 } from '@/features/diet/api/dietApi';
 import type { UserNutrientTarget } from '@/features/diet/types/diet';
+import { formatBoundValue, formatChangedTargetDefaults } from '@/features/diet/utils/targetFormat';
 
 interface TargetManagerModalProps {
   show: boolean;
   onClose: () => void;
 }
+
+interface EditTargetValues {
+  weeklyMin: string;
+  weeklyTarget: string;
+  weeklyMax: string;
+}
+
+interface ParsedTargetBounds {
+  weeklyMin: number | null;
+  weeklyTarget: number | null;
+  weeklyMax: number | null;
+}
+
+type ParseBoundResult = { ok: true; value: number | null } | { ok: false };
+
+type ParseEditResult = { ok: true; bounds: ParsedTargetBounds } | { ok: false; error: string };
+
+const EMPTY_EDIT_VALUES: EditTargetValues = {
+  weeklyMin: '',
+  weeklyTarget: '',
+  weeklyMax: '',
+};
+
+const getRowClassName = (isEditing: boolean, isChanged: boolean): string => {
+  if (isEditing) return 'table-primary';
+  if (isChanged) return 'table-warning';
+  return '';
+};
+
+const formatDailyValue = (value: number | null, unit: string): string | null => {
+  if (value === null) return null;
+  const daily = Math.round((value / 7) * 10) / 10;
+  return `~${String(daily)} ${unit}/day`;
+};
+
+const getChangedSummaryText = (changedCount: number): string => {
+  if (changedCount === 0) return 'All targets match defaults';
+  const suffix = changedCount === 1 ? 'target differs' : 'targets differ';
+  return `${String(changedCount)} ${suffix} from default`;
+};
+
+const getResetButtonTitle = (target: UserNutrientTarget): string => {
+  if (!target.isChanged) return 'Matches default';
+  const changedDefaults = formatChangedTargetDefaults(target, '—');
+  return changedDefaults ? `Reset to default (${changedDefaults})` : 'Reset to default';
+};
+
+const parseBoundInput = (rawValue: string): ParseBoundResult => {
+  const trimmed = rawValue.trim();
+  if (trimmed === '') return { ok: true, value: null };
+  const numeric = Number(trimmed);
+  if (!Number.isFinite(numeric) || numeric < 0) return { ok: false };
+  return { ok: true, value: numeric };
+};
+
+const parseEditBounds = (editValues: EditTargetValues): ParseEditResult => {
+  const minResult = parseBoundInput(editValues.weeklyMin);
+  const targetResult = parseBoundInput(editValues.weeklyTarget);
+  const maxResult = parseBoundInput(editValues.weeklyMax);
+
+  if (!minResult.ok || !targetResult.ok || !maxResult.ok) {
+    return { ok: false, error: 'Target values must be 0 or greater.' };
+  }
+
+  const weeklyMin = minResult.value;
+  const weeklyTarget = targetResult.value;
+  const weeklyMax = maxResult.value;
+
+  if (weeklyMin === null && weeklyTarget === null && weeklyMax === null) {
+    return { ok: false, error: 'Enter at least one bound (Min, Target, or Max).' };
+  }
+  if (weeklyMin !== null && weeklyMax !== null && weeklyMin > weeklyMax) {
+    return { ok: false, error: 'Min cannot exceed Max.' };
+  }
+
+  return { ok: true, bounds: { weeklyMin, weeklyTarget, weeklyMax } };
+};
+
+const renderBoundCell = (
+  value: number | null,
+  defaultValue: number | null,
+  unit: string,
+  isEditing: boolean,
+  editFieldValue: string,
+  ariaLabel: string,
+  isBusy: boolean,
+  onFieldChange: (nextValue: string) => void,
+  onSave: () => void,
+  onCancel: () => void,
+): ReactElement => {
+  const isFieldChanged = value !== defaultValue;
+
+  if (isEditing) {
+    const parsedPreview = parseBoundInput(editFieldValue);
+    const dailyPreview =
+      parsedPreview.ok && parsedPreview.value !== null
+        ? formatDailyValue(parsedPreview.value, unit)
+        : null;
+
+    return (
+      <div style={{ minWidth: '110px', maxWidth: '140px' }}>
+        <Form.Control
+          size="sm"
+          type="number"
+          step="any"
+          min="0"
+          placeholder="—"
+          aria-label={ariaLabel}
+          disabled={isBusy}
+          value={editFieldValue}
+          onChange={(e) => {
+            onFieldChange(e.target.value);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') onSave();
+            if (e.key === 'Escape') onCancel();
+          }}
+        />
+        <div className="text-muted mt-1" style={{ fontSize: '11px' }}>
+          {dailyPreview ?? 'No limit'} &bull; Def: {formatBoundValue(defaultValue, unit)}
+        </div>
+      </div>
+    );
+  }
+
+  const dailyLabel = formatDailyValue(value, unit);
+
+  return (
+    <div>
+      <span className={value === null ? 'text-muted' : 'fw-semibold'}>
+        {formatBoundValue(value, unit)}
+      </span>
+      {dailyLabel && (
+        <div className="text-muted" style={{ fontSize: '11px' }}>
+          {dailyLabel}
+        </div>
+      )}
+      {isFieldChanged && (
+        <div className="text-warning-emphasis" style={{ fontSize: '11px' }}>
+          Default: {formatBoundValue(defaultValue, unit)}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const renderActionCell = (
+  target: UserNutrientTarget,
+  isEditing: boolean,
+  isBusy: boolean,
+  isUpdating: boolean,
+  onStartEdit: (target: UserNutrientTarget) => void,
+  onSave: (target: UserNutrientTarget) => Promise<void>,
+  onCancel: () => void,
+  onResetSingle: (target: UserNutrientTarget) => Promise<void>,
+): ReactElement => {
+  if (isEditing) {
+    return (
+      <div className="d-flex justify-content-end gap-1">
+        <Button
+          variant="success"
+          size="sm"
+          className="py-0 px-2"
+          disabled={isBusy}
+          onClick={() => {
+            void onSave(target);
+          }}
+          title="Save"
+        >
+          {isUpdating ? (
+            <Spinner animation="border" size="sm" />
+          ) : (
+            <i className="bi bi-check-lg"></i>
+          )}
+        </Button>
+        <Button
+          variant="outline-secondary"
+          size="sm"
+          className="py-0 px-2"
+          disabled={isBusy}
+          onClick={onCancel}
+          title="Cancel"
+        >
+          <i className="bi bi-x-lg"></i>
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="d-flex justify-content-end gap-1">
+      <Button
+        variant="outline-primary"
+        size="sm"
+        className="py-0 px-2"
+        disabled={isBusy}
+        onClick={() => {
+          onStartEdit(target);
+        }}
+      >
+        <i className="bi bi-pencil me-1"></i> Edit
+      </Button>
+      <Button
+        variant="outline-secondary"
+        size="sm"
+        className="py-0 px-2"
+        disabled={isBusy || !target.isChanged}
+        title={getResetButtonTitle(target)}
+        onClick={() => {
+          void onResetSingle(target);
+        }}
+      >
+        <i className="bi bi-arrow-counterclockwise"></i>
+      </Button>
+    </div>
+  );
+};
+
+const renderTargetsTable = (
+  visibleTargets: UserNutrientTarget[],
+  editingId: number | null,
+  editValues: EditTargetValues,
+  isBusy: boolean,
+  isUpdating: boolean,
+  onEditFieldChange: (field: keyof EditTargetValues, value: string) => void,
+  onStartEdit: (target: UserNutrientTarget) => void,
+  onSave: (target: UserNutrientTarget) => Promise<void>,
+  onCancel: () => void,
+  onResetSingle: (target: UserNutrientTarget) => Promise<void>,
+): ReactElement => (
+  <div className="border rounded overflow-auto">
+    <Table responsive hover className="align-middle mb-0 small">
+      <thead className="table-light sticky-top">
+        <tr>
+          <th>Nutrient</th>
+          <th>Category</th>
+          <th>Min</th>
+          <th>Target</th>
+          <th>Max</th>
+          <th className="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {visibleTargets.length === 0 ? (
+          <tr>
+            <td colSpan={6} className="text-center text-muted py-4">
+              All targets match their defaults.
+            </td>
+          </tr>
+        ) : (
+          visibleTargets.map((target) => {
+            const isEditing = editingId === target.id;
+            const handleSaveRow = (): void => {
+              void onSave(target);
+            };
+
+            return (
+              <tr key={target.id} className={getRowClassName(isEditing, target.isChanged)}>
+                <td className="fw-semibold">
+                  <span>{target.nutrientDisplayName}</span>
+                  {target.isChanged && (
+                    <Badge bg="warning" text="dark" className="ms-2">
+                      Custom
+                    </Badge>
+                  )}
+                </td>
+                <td>
+                  <Badge bg="light" text="dark" className="border text-capitalize">
+                    {target.nutrientCategory}
+                  </Badge>
+                </td>
+                <td>
+                  {renderBoundCell(
+                    target.weeklyMin,
+                    target.defaultMin,
+                    target.nutrientUnit,
+                    isEditing,
+                    editValues.weeklyMin,
+                    `${target.nutrientDisplayName} weekly minimum`,
+                    isBusy,
+                    (value) => {
+                      onEditFieldChange('weeklyMin', value);
+                    },
+                    handleSaveRow,
+                    onCancel,
+                  )}
+                </td>
+                <td>
+                  {renderBoundCell(
+                    target.weeklyTarget,
+                    target.defaultTarget,
+                    target.nutrientUnit,
+                    isEditing,
+                    editValues.weeklyTarget,
+                    `${target.nutrientDisplayName} weekly target`,
+                    isBusy,
+                    (value) => {
+                      onEditFieldChange('weeklyTarget', value);
+                    },
+                    handleSaveRow,
+                    onCancel,
+                  )}
+                </td>
+                <td>
+                  {renderBoundCell(
+                    target.weeklyMax,
+                    target.defaultMax,
+                    target.nutrientUnit,
+                    isEditing,
+                    editValues.weeklyMax,
+                    `${target.nutrientDisplayName} weekly maximum`,
+                    isBusy,
+                    (value) => {
+                      onEditFieldChange('weeklyMax', value);
+                    },
+                    handleSaveRow,
+                    onCancel,
+                  )}
+                </td>
+                <td className="text-end">
+                  {renderActionCell(
+                    target,
+                    isEditing,
+                    isBusy,
+                    isUpdating,
+                    onStartEdit,
+                    onSave,
+                    onCancel,
+                    onResetSingle,
+                  )}
+                </td>
+              </tr>
+            );
+          })
+        )}
+      </tbody>
+    </Table>
+  </div>
+);
 
 const TargetManagerModal: FC<TargetManagerModalProps> = ({ show, onClose }) => {
   const { data: targets = [], isLoading } = useFetchTargetsQuery();
@@ -23,31 +362,46 @@ const TargetManagerModal: FC<TargetManagerModalProps> = ({ show, onClose }) => {
   const [resetAllTargets, { isLoading: isResettingAll }] = useResetAllTargetsMutation();
 
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [editValue, setEditValue] = useState<string>('');
+  const [editValues, setEditValues] = useState<EditTargetValues>(EMPTY_EDIT_VALUES);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
+  const [showChangedOnly, setShowChangedOnly] = useState(false);
 
   const isBusy = isUpdating || isResettingOne || isResettingAll;
+  const changedCount = targets.filter((target) => target.isChanged).length;
+  const visibleTargets = showChangedOnly ? targets.filter((target) => target.isChanged) : targets;
 
   const handleStartEdit = (target: UserNutrientTarget): void => {
     setEditingId(target.id);
-    setEditValue(String(Number(target.weeklyTarget)));
+    setEditValues({
+      weeklyMin: target.weeklyMin === null ? '' : String(target.weeklyMin),
+      weeklyTarget: target.weeklyTarget === null ? '' : String(target.weeklyTarget),
+      weeklyMax: target.weeklyMax === null ? '' : String(target.weeklyMax),
+    });
+  };
+
+  const handleEditFieldChange = (field: keyof EditTargetValues, value: string): void => {
+    setEditValues((previousValues) => ({
+      ...previousValues,
+      [field]: value,
+    }));
   };
 
   const handleCancel = (): void => {
     setEditingId(null);
-    setEditValue('');
+    setEditValues(EMPTY_EDIT_VALUES);
   };
 
   const handleModalClose = (): void => {
     setConfirmResetAll(false);
+    setShowChangedOnly(false);
     handleCancel();
     onClose();
   };
 
   const handleSave = async (target: UserNutrientTarget): Promise<void> => {
-    const numeric = Number(editValue);
-    if (numeric <= 0) {
-      toast.warn('Please enter a target greater than 0.');
+    const parsedResult = parseEditBounds(editValues);
+    if (!parsedResult.ok) {
+      toast.warn(parsedResult.error);
       return;
     }
 
@@ -56,7 +410,7 @@ const TargetManagerModal: FC<TargetManagerModalProps> = ({ show, onClose }) => {
         id: target.id,
         data: {
           nutrient: target.nutrient,
-          weeklyTarget: editValue,
+          ...parsedResult.bounds,
         },
       }).unwrap();
       toast.success(`Updated ${target.nutrientDisplayName} target!`);
@@ -84,6 +438,7 @@ const TargetManagerModal: FC<TargetManagerModalProps> = ({ show, onClose }) => {
     try {
       await resetAllTargets().unwrap();
       setConfirmResetAll(false);
+      setShowChangedOnly(false);
       handleCancel();
       toast.success('Reset all nutrient targets to defaults.');
     } catch (error) {
@@ -109,132 +464,50 @@ const TargetManagerModal: FC<TargetManagerModalProps> = ({ show, onClose }) => {
     );
   } else {
     content = (
-      <div className="border rounded overflow-auto">
-        <Table responsive hover className="align-middle mb-0 small">
-          <thead className="table-light sticky-top">
-            <tr>
-              <th>Nutrient</th>
-              <th>Category</th>
-              <th>Weekly Target</th>
-              <th>Daily Equivalent</th>
-              <th className="text-end">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {targets.map((target) => {
-              const isEditing = editingId === target.id;
-              const numWeekly = Number(isEditing ? editValue : target.weeklyTarget);
-              const dailyAvg = Math.round((numWeekly / 7) * 10) / 10;
-
-              return (
-                <tr key={target.id} className={isEditing ? 'table-primary' : ''}>
-                  <td className="fw-semibold">{target.nutrientDisplayName}</td>
-                  <td>
-                    <Badge bg="light" text="dark" className="border text-capitalize">
-                      {target.nutrientCategory}
-                    </Badge>
-                  </td>
-                  <td>
-                    {isEditing ? (
-                      <InputGroup size="sm" className="w-auto">
-                        <Form.Control
-                          type="number"
-                          step="any"
-                          min="0.01"
-                          disabled={isBusy}
-                          value={editValue}
-                          onChange={(e) => {
-                            setEditValue(e.target.value);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') void handleSave(target);
-                            if (e.key === 'Escape') handleCancel();
-                          }}
-                        />
-                        <InputGroup.Text>{target.nutrientUnit}</InputGroup.Text>
-                      </InputGroup>
-                    ) : (
-                      <span>
-                        <strong>{Number(target.weeklyTarget)}</strong> {target.nutrientUnit}
-                      </span>
-                    )}
-                  </td>
-                  <td className="text-muted">
-                    ~{dailyAvg} {target.nutrientUnit}/day
-                  </td>
-                  <td className="text-end">
-                    {isEditing ? (
-                      <div className="d-flex justify-content-end gap-1">
-                        <Button
-                          variant="success"
-                          size="sm"
-                          className="py-0 px-2"
-                          disabled={isBusy}
-                          onClick={() => {
-                            void handleSave(target);
-                          }}
-                          title="Save"
-                        >
-                          {isUpdating ? (
-                            <Spinner animation="border" size="sm" />
-                          ) : (
-                            <i className="bi bi-check-lg"></i>
-                          )}
-                        </Button>
-                        <Button
-                          variant="outline-secondary"
-                          size="sm"
-                          className="py-0 px-2"
-                          disabled={isBusy}
-                          onClick={handleCancel}
-                          title="Cancel"
-                        >
-                          <i className="bi bi-x-lg"></i>
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="d-flex justify-content-end gap-1">
-                        <Button
-                          variant="outline-primary"
-                          size="sm"
-                          className="py-0 px-2"
-                          disabled={isBusy}
-                          onClick={() => {
-                            handleStartEdit(target);
-                          }}
-                        >
-                          <i className="bi bi-pencil me-1"></i> Edit
-                        </Button>
-                        <Button
-                          variant="outline-secondary"
-                          size="sm"
-                          className="py-0 px-2"
-                          disabled={isBusy}
-                          title="Reset to default"
-                          onClick={() => {
-                            void handleResetSingle(target);
-                          }}
-                        >
-                          <i className="bi bi-arrow-counterclockwise"></i>
-                        </Button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </Table>
-      </div>
+      <>
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <ButtonGroup size="sm">
+            <Button
+              variant={showChangedOnly ? 'outline-secondary' : 'primary'}
+              onClick={() => {
+                setShowChangedOnly(false);
+              }}
+            >
+              All ({targets.length})
+            </Button>
+            <Button
+              variant={showChangedOnly ? 'primary' : 'outline-secondary'}
+              onClick={() => {
+                setShowChangedOnly(true);
+              }}
+            >
+              Changed ({changedCount})
+            </Button>
+          </ButtonGroup>
+          <span className="small text-muted">{getChangedSummaryText(changedCount)}</span>
+        </div>
+        {renderTargetsTable(
+          visibleTargets,
+          editingId,
+          editValues,
+          isBusy,
+          isUpdating,
+          handleEditFieldChange,
+          handleStartEdit,
+          handleSave,
+          handleCancel,
+          handleResetSingle,
+        )}
+      </>
     );
   }
 
   return (
-    <Modal show={show} onHide={handleModalClose} size="lg" centered>
+    <Modal show={show} onHide={handleModalClose} size="xl" centered>
       <Modal.Header closeButton>
         <Modal.Title className="h5 d-flex align-items-center gap-2">
           <i className="bi bi-bullseye text-primary"></i>
-          Manage Weekly Nutrient Targets
+          <span>Manage Weekly Nutrient Targets</span>
         </Modal.Title>
       </Modal.Header>
       <Modal.Body className="p-3">{content}</Modal.Body>
@@ -267,14 +540,17 @@ const TargetManagerModal: FC<TargetManagerModalProps> = ({ show, onClose }) => {
               </div>
             ) : (
               <Button
-                variant="outline-danger"
+                variant={changedCount > 0 ? 'outline-danger' : 'outline-secondary'}
                 size="sm"
-                disabled={isBusy}
+                disabled={isBusy || changedCount === 0}
                 onClick={() => {
                   setConfirmResetAll(true);
                 }}
               >
-                <i className="bi bi-arrow-counterclockwise me-1"></i> Reset All to Defaults
+                <i className="bi bi-arrow-counterclockwise me-1"></i>{' '}
+                {changedCount > 0
+                  ? `Reset All to Defaults (${String(changedCount)})`
+                  : 'Reset All to Defaults'}
               </Button>
             ))}
         </div>

@@ -9,9 +9,17 @@ import {
 } from 'react';
 import { Badge, Card, ProgressBar, Spinner } from 'react-bootstrap';
 
-import { useFetchPlanSummaryQuery } from '@/features/diet/api/dietApi';
+import { useFetchPlanSummaryQuery, useFetchTargetsQuery } from '@/features/diet/api/dietApi';
 import FocusedNutrientPanel from '@/features/diet/components/FocusedNutrientPanel';
-import { NUTRIENT_CATEGORY_KEYS, type PlanSummaryItem } from '@/features/diet/types/diet';
+import {
+  NUTRIENT_CATEGORY_KEYS,
+  type PlanSummaryItem,
+  type UserNutrientTarget,
+} from '@/features/diet/types/diet';
+import {
+  formatChangedTargetDefaults,
+  formatSummaryTargetLabel,
+} from '@/features/diet/utils/targetFormat';
 
 interface PlanNutritionSummaryProps {
   planId: number;
@@ -73,12 +81,25 @@ const scrollNutrientIntoView = (listContainer: HTMLDivElement | null, nutrientId
   }
 };
 
+const getNutrientTitle = (
+  summaryItem: PlanSummaryItem,
+  targetInfo: UserNutrientTarget | undefined,
+): string => {
+  if (!targetInfo?.isChanged) return summaryItem.name;
+  const changedDefaults = formatChangedTargetDefaults(targetInfo);
+  return changedDefaults
+    ? `${summaryItem.name} — custom (${changedDefaults})`
+    : `${summaryItem.name} — custom target`;
+};
+
 const renderNutrientButton = (
   summaryItem: PlanSummaryItem,
   isSelected: boolean,
+  targetInfo: UserNutrientTarget | undefined,
   onSelectNutrient: (nutrientId: number) => void,
 ): ReactElement => {
   const { isCritical, color, score, rowClass } = getNutrientStatus(summaryItem, isSelected);
+  const nutrientTitle = getNutrientTitle(summaryItem, targetInfo);
 
   return (
     <button
@@ -91,16 +112,21 @@ const renderNutrientButton = (
       }}
     >
       <div className="d-flex justify-content-between align-items-baseline small mb-1">
-        <span
-          className={`text-truncate me-1 ${isCritical ? 'fw-bold text-danger' : 'fw-medium'}`}
-          title={summaryItem.name}
-        >
-          {summaryItem.displayName}
-        </span>
+        <div className="d-flex align-items-baseline min-w-0 me-1" title={nutrientTitle}>
+          <span className={`text-truncate ${isCritical ? 'fw-bold text-danger' : 'fw-medium'}`}>
+            {summaryItem.displayName}
+          </span>
+          {targetInfo?.isChanged && (
+            <i
+              className="bi bi-sliders text-warning-emphasis ms-1 flex-shrink-0"
+              style={{ fontSize: '11px' }}
+              aria-hidden="true"
+            />
+          )}
+        </div>
         <span className="small text-nowrap">
           <span className="text-muted">
-            {summaryItem.actualAmount.toFixed(1)} / {summaryItem.targetAmount.toFixed(1)}{' '}
-            {summaryItem.unit}
+            {summaryItem.actualAmount.toFixed(1)} / {formatSummaryTargetLabel(summaryItem)}
           </span>{' '}
           <span className="fw-bold" style={{ color }}>
             ({score}%)
@@ -125,6 +151,7 @@ const renderCategorySection = (
   category: PlanSummaryItem['category'],
   categoryItems: PlanSummaryItem[],
   selectedNutrientId: number | null,
+  targetByNutrientId: Map<number, UserNutrientTarget>,
   onSelectNutrient: (nutrientId: number) => void,
 ): ReactElement => (
   <>
@@ -138,6 +165,7 @@ const renderCategorySection = (
         renderNutrientButton(
           summaryItem,
           summaryItem.nutrientId === selectedNutrientId,
+          targetByNutrientId.get(summaryItem.nutrientId),
           onSelectNutrient,
         ),
       )}
@@ -156,6 +184,15 @@ const PlanNutritionSummary: FC<PlanNutritionSummaryProps> = ({
   const shouldRevealSelectedRef = useRef(false);
 
   const { data: summary, isLoading, isError } = useFetchPlanSummaryQuery(planId);
+  const { data: targets = [] } = useFetchTargetsQuery();
+
+  const targetByNutrientId = useMemo(() => {
+    const lookup = new Map<number, UserNutrientTarget>();
+    for (const target of targets) {
+      lookup.set(target.nutrient, target);
+    }
+    return lookup;
+  }, [targets]);
 
   const groupedCategories = useMemo<GroupedCategory[]>(() => {
     if (!summary?.items) return [];
@@ -230,6 +267,7 @@ const PlanNutritionSummary: FC<PlanNutritionSummaryProps> = ({
                       category,
                       categoryItems,
                       selectedNutrient.nutrientId,
+                      targetByNutrientId,
                       onSelectNutrient,
                     )}
                   </div>
@@ -241,6 +279,7 @@ const PlanNutritionSummary: FC<PlanNutritionSummaryProps> = ({
               <div style={{ height: `${String(focusedHeightPx)}px` }}>
                 <FocusedNutrientPanel
                   nutrient={selectedNutrient}
+                  targetInfo={targetByNutrientId.get(selectedNutrient.nutrientId)}
                   onClose={() => {
                     onSelectNutrient(selectedNutrient.nutrientId);
                   }}
@@ -253,7 +292,13 @@ const PlanNutritionSummary: FC<PlanNutritionSummaryProps> = ({
             {groupedCategories.map(([category, categoryItems]) => (
               <div key={category} className="col-12 col-md-6 col-xl-3">
                 <div className="p-2 border rounded bg-light h-100">
-                  {renderCategorySection(category, categoryItems, null, handleOverviewSelect)}
+                  {renderCategorySection(
+                    category,
+                    categoryItems,
+                    null,
+                    targetByNutrientId,
+                    handleOverviewSelect,
+                  )}
                 </div>
               </div>
             ))}
