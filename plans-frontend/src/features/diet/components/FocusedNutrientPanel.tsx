@@ -1,11 +1,20 @@
 import { type FC, type ReactElement, useMemo, useState } from 'react';
-import { Button, ButtonGroup, CloseButton, Table } from 'react-bootstrap';
+import { Badge, Button, ButtonGroup, CloseButton, Table } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 
-import type { NutrientRecipeContribution, PlanSummaryItem } from '@/features/diet/types/diet';
+import type {
+  NutrientRecipeContribution,
+  PlanSummaryItem,
+  UserNutrientTarget,
+} from '@/features/diet/types/diet';
+import {
+  formatChangedTargetDefaults,
+  formatSummaryTargetLabel,
+} from '@/features/diet/utils/targetFormat';
 
 interface FocusedNutrientPanelProps {
   nutrient: PlanSummaryItem;
+  targetInfo: UserNutrientTarget | null;
   onClose: () => void;
 }
 
@@ -225,13 +234,20 @@ const renderIngredientTable = (
   </Table>
 );
 
-const FocusedNutrientPanel: FC<FocusedNutrientPanelProps> = ({ nutrient, onClose }) => {
+const FocusedNutrientPanel: FC<FocusedNutrientPanelProps> = ({ nutrient, targetInfo, onClose }) => {
   const [viewMode, setViewMode] = useState<'recipe' | 'ingredient'>('recipe');
 
   const aggregatedIngredients = useMemo(() => aggregateIngredients(nutrient), [nutrient]);
 
-  const isOverTarget = nutrient.targetAmount > 0 && nutrient.fulfillmentPercent > 100;
+  const hasTarget =
+    (nutrient.targetAmount ?? 0) > 0 ||
+    (nutrient.minAmount ?? 0) > 0 ||
+    (nutrient.maxAmount ?? 0) > 0;
+  const isOverTarget =
+    (nutrient.maxAmount !== null && nutrient.actualAmount > nutrient.maxAmount) ||
+    ((nutrient.targetAmount ?? 0) > 0 && nutrient.fulfillmentPercent > 100);
   const targetBadgeClass = isOverTarget ? 'bg-warning text-dark' : 'bg-secondary-subtle text-dark';
+  const changedDefaults = targetInfo?.isChanged ? formatChangedTargetDefaults(targetInfo) : '';
 
   return (
     <div className="border rounded bg-light p-2 h-100 d-flex flex-column">
@@ -246,12 +262,17 @@ const FocusedNutrientPanel: FC<FocusedNutrientPanelProps> = ({ nutrient, onClose
             </span>
           )}
           <span className="small text-muted text-nowrap flex-shrink-0">
-            {nutrient.actualAmount.toFixed(1)} / {nutrient.targetAmount.toFixed(1)} {nutrient.unit}
+            {nutrient.actualAmount.toFixed(1)} / {formatSummaryTargetLabel(nutrient)}
           </span>
-          {nutrient.targetAmount > 0 && (
+          {hasTarget && (
             <span className={`badge flex-shrink-0 ${targetBadgeClass}`}>
               {Math.round(nutrient.fulfillmentPercent)}%
             </span>
+          )}
+          {targetInfo?.isChanged && (
+            <Badge bg="warning" text="dark" className="flex-shrink-0">
+              {changedDefaults ? `Custom (default ${changedDefaults})` : 'Custom target'}
+            </Badge>
           )}
         </div>
 

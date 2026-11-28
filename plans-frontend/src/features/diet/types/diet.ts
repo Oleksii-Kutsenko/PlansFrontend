@@ -150,11 +150,19 @@ export interface UserNutrientTarget {
   nutrientDisplayName: string;
   nutrientUnit: NutrientUnit;
   nutrientCategory: NutrientCategory;
-  weeklyTarget: string;
+  weeklyMin: number | null;
+  weeklyTarget: number | null;
+  weeklyMax: number | null;
+  defaultMin: number | null;
+  defaultTarget: number | null;
+  defaultMax: number | null;
+  isChanged: boolean;
 }
 export interface CreateTargetPayload {
   nutrient: number;
-  weeklyTarget: string;
+  weeklyMin?: number | null;
+  weeklyTarget?: number | null;
+  weeklyMax?: number | null;
 }
 export type UpdateTargetPayload = Partial<CreateTargetPayload>;
 
@@ -182,7 +190,9 @@ export interface PlanSummaryItem {
   unit: NutrientUnit;
   category: NutrientCategory;
   actualAmount: number;
-  targetAmount: number;
+  minAmount: number | null;
+  targetAmount: number | null;
+  maxAmount: number | null;
   fulfillmentPercent: number;
   accuracyScore: number;
   contributors: NutrientRecipeContribution[];
