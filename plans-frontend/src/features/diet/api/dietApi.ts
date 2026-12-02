@@ -58,7 +58,12 @@ export const dietApi = apiSlice.injectEndpoints({
         method: 'PUT',
         body: data,
       }),
-      invalidatesTags: (_result, _error, { id }) => [{ type: 'Nutrients', id }, 'Nutrients'],
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Nutrients', id },
+        'Nutrients',
+        'Targets',
+        'Plans',
+      ],
     }),
 
     deleteNutrient: builder.mutation<undefined, number>({
@@ -66,7 +71,7 @@ export const dietApi = apiSlice.injectEndpoints({
         url: `/api/diet/nutrients/${String(id)}/`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['Nutrients'],
+      invalidatesTags: ['Nutrients', 'Targets', 'Plans'],
     }),
 
     // --- Ingredients ---
@@ -107,7 +112,12 @@ export const dietApi = apiSlice.injectEndpoints({
         method: 'PUT',
         body: data,
       }),
-      invalidatesTags: (_result, _error, { id }) => [{ type: 'Ingredients', id }, 'Ingredients'],
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Ingredients', id },
+        'Ingredients',
+        'Recipes',
+        'Plans',
+      ],
     }),
 
     deleteIngredient: builder.mutation<undefined, number>({
@@ -115,7 +125,7 @@ export const dietApi = apiSlice.injectEndpoints({
         url: `/api/diet/ingredients/${String(id)}/`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['Ingredients'],
+      invalidatesTags: ['Ingredients', 'Recipes', 'Plans'],
     }),
 
     // --- Recipes ---
@@ -142,14 +152,14 @@ export const dietApi = apiSlice.injectEndpoints({
         method: 'PUT',
         body: data,
       }),
-      invalidatesTags: (_result, _error, { id }) => [{ type: 'Recipes', id }, 'Recipes'],
+      invalidatesTags: (_result, _error, { id }) => [{ type: 'Recipes', id }, 'Recipes', 'Plans'],
     }),
     deleteRecipe: builder.mutation<undefined, number>({
       query: (id) => ({
         url: `/api/diet/recipes/${String(id)}/`,
         method: 'DELETE',
       }),
-      invalidatesTags: ['Recipes'],
+      invalidatesTags: ['Recipes', 'Plans'],
     }),
 
     // --- Weekly Plans ---
