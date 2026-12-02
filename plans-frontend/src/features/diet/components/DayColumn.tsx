@@ -65,6 +65,11 @@ const DayColumn: FC<DayColumnProps> = ({ planDay, focusedNutrient, onAddMeal }) 
     [planDay.meals],
   );
 
+  let dayCalories = 0;
+  for (const meal of sortedMeals) {
+    dayCalories += meal.calories;
+  }
+
   const contributorByRecipeId = useMemo(() => {
     const contributionsByRecipeId = new Map<number, NutrientRecipeContribution>();
     if (!focusedNutrient) return contributionsByRecipeId;
@@ -103,11 +108,14 @@ const DayColumn: FC<DayColumnProps> = ({ planDay, focusedNutrient, onAddMeal }) 
   return (
     <div className="d-flex flex-column bg-light rounded border shadow-sm p-2 w-100 h-100 min-w-0">
       {/* Day Header */}
-      <div className="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
-        <h6 className="mb-0 fw-bold text-dark">{planDay.dayName}</h6>
-        <span className="badge bg-secondary">
-          {sortedMeals.length} {sortedMeals.length === 1 ? 'meal' : 'meals'}
-        </span>
+      <div className="mb-2 pb-2 border-bottom">
+        <div className="d-flex justify-content-between align-items-center">
+          <h6 className="mb-0 fw-bold text-dark">{planDay.dayName}</h6>
+          <span className="badge bg-secondary">
+            {sortedMeals.length} {sortedMeals.length === 1 ? 'meal' : 'meals'}
+          </span>
+        </div>
+        <div className="text-muted small mt-1">{Number(dayCalories.toFixed(1))} kcal</div>
       </div>
 
       {/* Scheduled Meals List */}

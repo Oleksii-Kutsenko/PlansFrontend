@@ -108,6 +108,7 @@ export interface PlanMeal {
   recipe: number;
   recipeName: string;
   order: number;
+  calories: number;
 }
 export interface CreatePlanMealPayload {
   planDay: number;
@@ -120,16 +121,25 @@ export interface UpdatePlanMealPayload {
 }
 export interface PlanDay {
   id: number;
-  plan: number;
+  week: number;
   dayOfWeek: number; // 0 = Mon, ..., 6 = Sun
   dayName: string;
   meals: PlanMeal[];
+}
+export interface PlanWeek {
+  id: number;
+  plan: number;
+  weekNumber: number;
+  days: PlanDay[];
+}
+export interface CreatePlanWeekPayload {
+  plan: number;
 }
 export interface Plan {
   id: number;
   name: string;
   isDefault: boolean;
-  days: PlanDay[];
+  weeks: PlanWeek[];
 }
 export interface FetchPlansParams {
   isDefault?: boolean;

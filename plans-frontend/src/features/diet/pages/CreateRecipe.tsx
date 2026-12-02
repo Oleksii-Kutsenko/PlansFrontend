@@ -24,6 +24,7 @@ export const CreateRecipe: FC = () => {
 
   return (
     <Container className="py-4" style={{ maxWidth: '960px' }}>
+      <title>Create Recipe | Plans</title>
       <div className="mb-4">
         <Link
           to="/diet/recipes"

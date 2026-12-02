@@ -5,6 +5,7 @@ import type {
   CreateNutrientPayload,
   CreatePlanMealPayload,
   CreatePlanPayload,
+  CreatePlanWeekPayload,
   CreateRecipePayload,
   CreateTargetPayload,
   FetchIngredientsParams,
@@ -15,6 +16,7 @@ import type {
   Plan,
   PlanMeal,
   PlanSummary,
+  PlanWeek,
   Recipe,
   UpdateIngredientPayload,
   UpdateNutrientPayload,
@@ -191,6 +193,24 @@ export const dietApi = apiSlice.injectEndpoints({
       invalidatesTags: ['Plans'],
     }),
 
+    // --- Plan Weeks ---
+    createPlanWeek: builder.mutation<PlanWeek, CreatePlanWeekPayload>({
+      query: (body) => ({
+        url: '/api/diet/plan-weeks/',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Plans'],
+    }),
+
+    deletePlanWeek: builder.mutation<undefined, number>({
+      query: (id) => ({
+        url: `/api/diet/plan-weeks/${String(id)}/`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Plans'],
+    }),
+
     // --- Plan Meals ---
     createPlanMeal: builder.mutation<PlanMeal, CreatePlanMealPayload>({
       query: (body) => ({
@@ -309,4 +329,6 @@ export const {
   useResetTargetMutation,
   useResetAllTargetsMutation,
   useFetchPlanSummaryQuery,
+  useCreatePlanWeekMutation,
+  useDeletePlanWeekMutation,
 } = dietApi;

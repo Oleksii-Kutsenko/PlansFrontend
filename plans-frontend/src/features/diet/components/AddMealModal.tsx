@@ -8,10 +8,11 @@ import type { PlanDay, Recipe } from '@/features/diet/types/diet';
 
 interface AddMealModalProps {
   planDay: PlanDay;
+  weekNumber: number;
   onClose: () => void;
 }
 
-const AddMealModal: FC<AddMealModalProps> = ({ planDay, onClose }) => {
+const AddMealModal: FC<AddMealModalProps> = ({ planDay, weekNumber, onClose }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRecipeId, setSelectedRecipeId] = useState<number | null>(null);
 
@@ -72,7 +73,7 @@ const AddMealModal: FC<AddMealModalProps> = ({ planDay, onClose }) => {
       <Modal.Header closeButton>
         <Modal.Title className="h5">
           <i className="bi bi-calendar-plus me-2 text-primary"></i>
-          Schedule Meal for {dayName}
+          Schedule Meal for Week {weekNumber} — {dayName}
         </Modal.Title>
       </Modal.Header>
       <Modal.Body className="p-4">
@@ -127,9 +128,8 @@ const AddMealModal: FC<AddMealModalProps> = ({ planDay, onClose }) => {
               return (
                 <Card
                   key={recipe.id}
-                  className={`mb-2 cursor-pointer transition-all ${
-                    isSelected ? 'border-primary bg-primary-subtle shadow-sm' : 'border-0 bg-white'
-                  }`}
+                  className={`mb-2 cursor-pointer transition-all ${isSelected ? 'border-primary bg-primary-subtle shadow-sm' : 'border-0 bg-white'
+                    }`}
                   style={{ cursor: 'pointer' }}
                   onClick={() => {
                     handleSelect(recipe);
