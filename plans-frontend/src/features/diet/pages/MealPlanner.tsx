@@ -18,6 +18,7 @@ import PlanNutritionSummary from '@/features/diet/components/PlanNutritionSummar
 import PlanWeekSection from '@/features/diet/components/PlanWeekSection';
 import TargetManagerModal from '@/features/diet/components/TargetManagerModal';
 import type { Plan, PlanDay, PlanWeek } from '@/features/diet/types/diet';
+import { getWeekTotals } from '@/features/diet/utils/planStats';
 
 interface ActiveDayTarget {
   planDay: PlanDay;
@@ -35,27 +36,9 @@ const resolveActivePlan = (allPlans: Plan[], idParam: string | undefined): Plan 
   return allPlans.find((plan) => plan.isDefault) ?? allPlans[0] ?? null;
 };
 
-const getWeekMealCount = (week: PlanWeek): number => {
-  let count = 0;
-  for (const day of week.days) {
-    count += day.meals.length;
-  }
-  return count;
-};
-
-const getWeekCalories = (week: PlanWeek): number => {
-  let total = 0;
-  for (const day of week.days) {
-    for (const meal of day.meals) {
-      total += meal.calories;
-    }
-  }
-  return total;
-};
-
 const getDeleteWeekMessage = (deleteWeekTarget: PlanWeek | null): string => {
   if (!deleteWeekTarget) return '';
-  const mealCount = getWeekMealCount(deleteWeekTarget);
+  const { mealCount } = getWeekTotals(deleteWeekTarget);
   const mealNoun = mealCount === 1 ? 'meal' : 'meals';
   return `Are you sure you want to delete Week ${String(deleteWeekTarget.weekNumber)}? All ${String(mealCount)} scheduled ${mealNoun} in this week will be permanently removed.`;
 };
@@ -102,14 +85,6 @@ const MealPlanner: FC = () => {
         : [],
     [activePlan],
   );
-
-  const weekCaloriesById = useMemo(() => {
-    const caloriesMap = new Map<number, number>();
-    for (const week of sortedWeeks) {
-      caloriesMap.set(week.id, getWeekCalories(week));
-    }
-    return caloriesMap;
-  }, [sortedWeeks]);
 
   const handleSelectNutrient = (nutrientId: number): void => {
     setSelectedNutrientId((previousNutrientId) =>
@@ -163,7 +138,7 @@ const MealPlanner: FC = () => {
 
   const handleRequestDeleteWeek = (week: PlanWeek): void => {
     if (sortedWeeks.length <= 1) return;
-    if (getWeekMealCount(week) > 0) {
+    if (getWeekTotals(week).mealCount > 0) {
       setDeleteWeekTarget(week);
       return;
     }
@@ -323,8 +298,6 @@ const MealPlanner: FC = () => {
             <PlanWeekSection
               key={week.id}
               week={week}
-              weekCalories={weekCaloriesById.get(week.id) ?? 0}
-              weekMealCount={getWeekMealCount(week)}
               focusedNutrient={focusedNutrient}
               canDeleteWeek={sortedWeeks.length > 1}
               isDeletingWeek={isDeletingWeek}

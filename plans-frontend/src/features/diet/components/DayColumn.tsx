@@ -11,6 +11,7 @@ import type {
   PlanMeal,
   PlanSummaryItem,
 } from '@/features/diet/types/diet';
+import { formatCalories, sumMealsCalories } from '@/features/diet/utils/planStats';
 
 interface DayColumnProps {
   planDay: PlanDay;
@@ -87,10 +88,7 @@ const DayColumn: FC<DayColumnProps> = ({ planDay, focusedNutrient, onAddMeal }) 
     [planDay.meals],
   );
 
-  let dayCalories = 0;
-  for (const meal of sortedMeals) {
-    dayCalories += meal.calories;
-  }
+  const dayCalories = sumMealsCalories(sortedMeals);
 
   const contributorByRecipeId = useMemo(() => {
     const contributionsByRecipeId = new Map<number, NutrientRecipeContribution>();
@@ -137,7 +135,7 @@ const DayColumn: FC<DayColumnProps> = ({ planDay, focusedNutrient, onAddMeal }) 
           style={{ fontSize: '0.75rem' }}
           title={`${String(sortedMeals.length)} ${sortedMeals.length === 1 ? 'meal' : 'meals'}`}
         >
-          {Number(dayCalories.toFixed(1)).toLocaleString()} kcal
+          {formatCalories(dayCalories)}
         </span>
       </div>
 
