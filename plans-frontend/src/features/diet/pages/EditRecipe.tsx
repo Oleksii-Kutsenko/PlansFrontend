@@ -60,6 +60,7 @@ export const EditRecipe: FC = () => {
 
   return (
     <Container className="py-4" style={{ maxWidth: '960px' }}>
+      <title>{`Edit Recipe: ${recipe.name} | Plans`}</title>
       <div className="mb-4">
         <Link
           to={`/diet/recipes/${String(recipeId)}`}

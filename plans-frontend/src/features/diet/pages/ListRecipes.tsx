@@ -73,6 +73,7 @@ export const ListRecipes: FC = () => {
 
   return (
     <Container className="py-4">
+      <title>Recipes | Plans</title>
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
         <div>
           <h2 className="mb-0 fw-bold">Recipes</h2>

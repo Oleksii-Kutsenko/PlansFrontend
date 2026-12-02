@@ -60,6 +60,7 @@ export const RecipeDetail: FC = () => {
 
   return (
     <Container className="py-4" style={{ maxWidth: '960px' }}>
+      <title>{`${recipe.name} | Plans`}</title>
       <div className="d-flex flex-wrap justify-content-between align-items-start mb-4 gap-2">
         <div>
           <Link

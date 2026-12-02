@@ -112,7 +112,7 @@ const PlanFormModal: FC<PlanFormModalProps> = ({ show, onClose, planToEdit, onSu
           <Form.Group controlId="isDefaultCheckbox">
             <Form.Check
               type="checkbox"
-              label="Set as default weekly plan"
+              label="Set as default meal plan"
               disabled={isSaving}
               {...register('isDefault')}
             />
