@@ -27,7 +27,7 @@ const PlanWeekSection: FC<PlanWeekSectionProps> = ({
     () => week.days.toSorted((firstDay, secondDay) => firstDay.dayOfWeek - secondDay.dayOfWeek),
     [week.days],
   );
-  const { calories, mealCount } = useMemo(() => getWeekTotals(week), [week]);
+  const { calories } = useMemo(() => getWeekTotals(week), [week]);
 
   return (
     <Card className="shadow-sm border-0 mb-3">
@@ -36,9 +36,6 @@ const PlanWeekSection: FC<PlanWeekSectionProps> = ({
           <h6 className="mb-0 fw-bold text-dark">Week {week.weekNumber}</h6>
           <span className="badge bg-primary-subtle text-primary tabular-nums">
             {formatCalories(calories)}
-          </span>
-          <span className="text-muted small">
-            {mealCount} {mealCount === 1 ? 'meal' : 'meals'}
           </span>
         </div>
 
