@@ -72,8 +72,8 @@ const MealPlanner: FC = () => {
     () =>
       activePlan
         ? activePlan.weeks.toSorted(
-          (firstWeek, secondWeek) => firstWeek.weekNumber - secondWeek.weekNumber,
-        )
+            (firstWeek, secondWeek) => firstWeek.weekNumber - secondWeek.weekNumber,
+          )
         : [],
     [activePlan],
   );
