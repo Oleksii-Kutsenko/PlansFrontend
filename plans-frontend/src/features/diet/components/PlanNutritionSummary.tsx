@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Badge, Card, ProgressBar, Spinner } from 'react-bootstrap';
+import { Card, ProgressBar, Spinner } from 'react-bootstrap';
 
 import { useFetchPlanSummaryQuery, useFetchTargetsQuery } from '@/features/diet/api/dietApi';
 import FocusedNutrientPanel from '@/features/diet/components/FocusedNutrientPanel';
@@ -124,7 +124,7 @@ const renderNutrientButton = (
             />
           )}
         </div>
-        <span className="small text-nowrap">
+        <span className="small text-nowrap tabular-nums">
           <span className="text-muted">
             {summaryItem.actualAmount.toFixed(1)} / {formatSummaryTargetLabel(summaryItem)}
           </span>{' '}
@@ -139,7 +139,7 @@ const renderNutrientButton = (
         style={
           {
             '--bs-progress-bar-bg': color,
-            height: '6px',
+            height: '4px',
           } as CSSProperties
         }
       />
@@ -155,9 +155,8 @@ const renderCategorySection = (
   onSelectNutrient: (nutrientId: number) => void,
 ): ReactElement => (
   <>
-    <div className="d-flex justify-content-between align-items-center border-bottom pb-1 mb-2">
+    <div className="border-bottom pb-1 mb-2">
       <span className="fw-bold small text-capitalize text-secondary">{category}</span>
-      <span className="badge bg-secondary-subtle text-secondary small">{categoryItems.length}</span>
     </div>
 
     <div className="d-flex flex-column gap-1">
@@ -248,9 +247,11 @@ const PlanNutritionSummary: FC<PlanNutritionSummaryProps> = ({
   return (
     <Card className="shadow-sm border-0 mb-3">
       <Card.Body className="p-3">
-        <div className="d-flex align-items-center gap-2 mb-3">
-          <h6 className="fw-bold mb-0">Weekly Nutrition & Targets</h6>
-          <Badge bg="primary">Reassurance Score: {Math.round(summary.reassuranceScore)}%</Badge>
+        <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+          <h6 className="fw-bold mb-0">Nutrition & Targets</h6>
+          <span className="badge bg-primary-subtle text-primary tabular-nums">
+            Reassurance Score: {Math.round(summary.reassuranceScore)}%
+          </span>
         </div>
 
         {selectedNutrient ? (

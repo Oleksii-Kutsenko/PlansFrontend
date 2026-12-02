@@ -128,8 +128,9 @@ const AddMealModal: FC<AddMealModalProps> = ({ planDay, weekNumber, onClose }) =
               return (
                 <Card
                   key={recipe.id}
-                  className={`mb-2 cursor-pointer transition-all ${isSelected ? 'border-primary bg-primary-subtle shadow-sm' : 'border-0 bg-white'
-                    }`}
+                  className={`mb-2 cursor-pointer transition-all ${
+                    isSelected ? 'border-primary bg-primary-subtle shadow-sm' : 'border-0 bg-white'
+                  }`}
                   style={{ cursor: 'pointer' }}
                   onClick={() => {
                     handleSelect(recipe);

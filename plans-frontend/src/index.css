@@ -11,3 +11,53 @@ body {
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
 }
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.min-w-0 {
+  min-width: 0;
+}
+
+.week-days-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(210px, 1fr);
+  gap: 0.5rem;
+  overflow-x: auto;
+}
+
+@media (min-width: 992px) {
+  .week-days-grid {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+@media (hover: hover) {
+  .meal-row-slot {
+    position: relative;
+    width: 72px;
+    height: 20px;
+  }
+
+  .meal-row-metric,
+  .meal-row-actions {
+    position: absolute;
+    inset: 0;
+  }
+
+  .meal-row-actions,
+  .meal-row:hover .meal-row-metric,
+  .meal-row:focus-within .meal-row-metric {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .meal-row:hover .meal-row-actions,
+  .meal-row:focus-within .meal-row-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

@@ -1,5 +1,5 @@
-import { type FC, type ReactElement, useMemo, useState } from 'react';
-import { Badge, Button, ButtonGroup, Container, Dropdown, Spinner } from 'react-bootstrap';
+import { type FC, useMemo, useState } from 'react';
+import { Badge, Button, Container, Dropdown, Spinner } from 'react-bootstrap';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 
@@ -35,29 +35,6 @@ const resolveActivePlan = (allPlans: Plan[], idParam: string | undefined): Plan 
   return allPlans.find((plan) => plan.isDefault) ?? allPlans[0] ?? null;
 };
 
-const resolveActiveWeek = (
-  sortedWeeks: PlanWeek[],
-  selectedWeekView: number | 'all' | null,
-): PlanWeek | null => {
-  if (sortedWeeks.length === 0) return null;
-
-  if (typeof selectedWeekView === 'number') {
-    const match = sortedWeeks.find((week) => week.id === selectedWeekView);
-    if (match) return match;
-  }
-
-  return sortedWeeks[0] ?? null;
-};
-
-const getVisibleWeeks = (
-  sortedWeeks: PlanWeek[],
-  activeWeek: PlanWeek | null,
-  isAllWeeksView: boolean,
-): PlanWeek[] => {
-  if (isAllWeeksView) return sortedWeeks;
-  return activeWeek ? [activeWeek] : [];
-};
-
 const getWeekMealCount = (week: PlanWeek): number => {
   let count = 0;
   for (const day of week.days) {
@@ -70,7 +47,7 @@ const getWeekCalories = (week: PlanWeek): number => {
   let total = 0;
   for (const day of week.days) {
     for (const meal of day.meals) {
-      total += Number(meal.calories);
+      total += meal.calories;
     }
   }
   return total;
@@ -83,75 +60,6 @@ const getDeleteWeekMessage = (deleteWeekTarget: PlanWeek | null): string => {
   return `Are you sure you want to delete Week ${String(deleteWeekTarget.weekNumber)}? All ${String(mealCount)} scheduled ${mealNoun} in this week will be permanently removed.`;
 };
 
-const renderWeekToolbar = (
-  sortedWeeks: PlanWeek[],
-  activeWeek: PlanWeek | null,
-  isAllWeeksView: boolean,
-  weekCaloriesById: Map<number, number>,
-  isCreatingWeek: boolean,
-  isDeletingWeek: boolean,
-  onSelectWeekView: (nextView: number | 'all') => void,
-  onCreateWeek: () => void,
-  onDeleteWeek: (week: PlanWeek) => void,
-): ReactElement => (
-  <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div className="d-flex flex-wrap align-items-center gap-2">
-      <ButtonGroup size="sm">
-        {sortedWeeks.map((week) => {
-          const isSelected = !isAllWeeksView && activeWeek?.id === week.id;
-          const weekCalories = weekCaloriesById.get(week.id) ?? 0;
-
-          return (
-            <Button
-              key={week.id}
-              variant={isSelected ? 'primary' : 'outline-secondary'}
-              onClick={() => {
-                onSelectWeekView(week.id);
-              }}
-            >
-              Week {week.weekNumber} ({Number(weekCalories.toFixed(1))} kcal)
-            </Button>
-          );
-        })}
-        {sortedWeeks.length > 1 && (
-          <Button
-            variant={isAllWeeksView ? 'primary' : 'outline-secondary'}
-            onClick={() => {
-              onSelectWeekView('all');
-            }}
-          >
-            All Weeks ({sortedWeeks.length})
-          </Button>
-        )}
-      </ButtonGroup>
-
-      <Button variant="outline-primary" size="sm" disabled={isCreatingWeek} onClick={onCreateWeek}>
-        <i className="bi bi-plus-lg me-1"></i>
-        {isCreatingWeek ? 'Adding...' : 'Add Week'}
-      </Button>
-    </div>
-
-    {!isAllWeeksView && activeWeek && (
-      <Button
-        variant="outline-danger"
-        size="sm"
-        disabled={sortedWeeks.length <= 1 || isDeletingWeek}
-        title={
-          sortedWeeks.length <= 1
-            ? 'Cannot delete the only remaining week'
-            : `Delete Week ${String(activeWeek.weekNumber)}`
-        }
-        onClick={() => {
-          onDeleteWeek(activeWeek);
-        }}
-      >
-        <i className="bi bi-trash me-1"></i>
-        Delete Week {activeWeek.weekNumber}
-      </Button>
-    )}
-  </div>
-);
-
 const MealPlanner: FC = () => {
   const { id } = useParams<{ id?: string }>();
   const navigate = useNavigate();
@@ -162,7 +70,6 @@ const MealPlanner: FC = () => {
   const [deleteWeekTarget, setDeleteWeekTarget] = useState<PlanWeek | null>(null);
   const [showTargetsModal, setShowTargetsModal] = useState(false);
 
-  const [selectedWeekView, setSelectedWeekView] = useState<number | 'all' | null>(null);
   const [activePlanDay, setActivePlanDay] = useState<ActiveDayTarget | null>(null);
   const [selectedNutrientId, setSelectedNutrientId] = useState<number | null>(null);
 
@@ -190,8 +97,8 @@ const MealPlanner: FC = () => {
     () =>
       activePlan
         ? activePlan.weeks.toSorted(
-          (firstWeek, secondWeek) => firstWeek.weekNumber - secondWeek.weekNumber,
-        )
+            (firstWeek, secondWeek) => firstWeek.weekNumber - secondWeek.weekNumber,
+          )
         : [],
     [activePlan],
   );
@@ -204,13 +111,6 @@ const MealPlanner: FC = () => {
     return caloriesMap;
   }, [sortedWeeks]);
 
-  const isAllWeeksView = selectedWeekView === 'all' && sortedWeeks.length > 1;
-  const activeWeek = useMemo(
-    () => resolveActiveWeek(sortedWeeks, selectedWeekView),
-    [sortedWeeks, selectedWeekView],
-  );
-  const visibleWeeks = getVisibleWeeks(sortedWeeks, activeWeek, isAllWeeksView);
-
   const handleSelectNutrient = (nutrientId: number): void => {
     setSelectedNutrientId((previousNutrientId) =>
       previousNutrientId === nutrientId ? null : nutrientId,
@@ -218,7 +118,6 @@ const MealPlanner: FC = () => {
   };
 
   const handleSelectPlan = (selectedId: number): void => {
-    setSelectedWeekView(null);
     void navigate(`/diet/plans/${String(selectedId)}`);
   };
 
@@ -246,9 +145,6 @@ const MealPlanner: FC = () => {
   const handleCreateWeek = async (planId: number): Promise<void> => {
     try {
       const createdWeek = await createPlanWeek({ plan: planId }).unwrap();
-      if (selectedWeekView !== 'all') {
-        setSelectedWeekView(createdWeek.id);
-      }
       toast.success(`Added Week ${String(createdWeek.weekNumber)}.`);
     } catch {
       toast.error('Failed to add week.');
@@ -260,10 +156,6 @@ const MealPlanner: FC = () => {
       await deletePlanWeek(week.id).unwrap();
       toast.success(`Deleted Week ${String(week.weekNumber)}.`);
       setDeleteWeekTarget(null);
-      if (selectedWeekView === week.id) {
-        const remaining = sortedWeeks.find((candidate) => candidate.id !== week.id);
-        setSelectedWeekView(remaining?.id ?? null);
-      }
     } catch {
       toast.error('Failed to delete week.');
     }
@@ -307,7 +199,7 @@ const MealPlanner: FC = () => {
               Meal Planner
             </h2>
             <small className="text-muted">
-              Organize your weekly meals and track daily nutrition
+              Plan multi-week meals and track daily calories &amp; nutrients
             </small>
           </div>
 
@@ -396,6 +288,18 @@ const MealPlanner: FC = () => {
               >
                 <i className="bi bi-trash"></i>
               </Button>
+              <Button
+                variant="outline-primary"
+                size="sm"
+                className="shadow-sm"
+                disabled={isCreatingWeek}
+                onClick={() => {
+                  void handleCreateWeek(activePlan.id);
+                }}
+              >
+                <i className="bi bi-plus-lg me-1"></i>
+                {isCreatingWeek ? 'Adding...' : 'Add Week'}
+              </Button>
             </>
           )}
 
@@ -409,47 +313,21 @@ const MealPlanner: FC = () => {
           >
             <i className="bi bi-bullseye me-1"></i> Targets
           </Button>
-
-          <Button
-            variant="primary"
-            size="sm"
-            className="shadow-sm"
-            onClick={() => {
-              setEditingPlan(null);
-              setShowPlanModal(true);
-            }}
-          >
-            <i className="bi bi-plus-lg me-1"></i> New Plan
-          </Button>
         </div>
       </div>
 
       {/* Main Board Container */}
       {activePlan ? (
         <>
-          {renderWeekToolbar(
-            sortedWeeks,
-            activeWeek,
-            isAllWeeksView,
-            weekCaloriesById,
-            isCreatingWeek,
-            isDeletingWeek,
-            setSelectedWeekView,
-            () => {
-              void handleCreateWeek(activePlan.id);
-            },
-            handleRequestDeleteWeek,
-          )}
-
-          {visibleWeeks.map((week) => (
+          {sortedWeeks.map((week) => (
             <PlanWeekSection
               key={week.id}
               week={week}
               weekCalories={weekCaloriesById.get(week.id) ?? 0}
+              weekMealCount={getWeekMealCount(week)}
               focusedNutrient={focusedNutrient}
               canDeleteWeek={sortedWeeks.length > 1}
               isDeletingWeek={isDeletingWeek}
-              showHeader={isAllWeeksView}
               onAddMeal={(planDay, weekNumber) => {
                 setActivePlanDay({ planDay, weekNumber });
               }}

@@ -1,6 +1,6 @@
 import type { FC } from 'react';
 import { useMemo } from 'react';
-import { Button, Card } from 'react-bootstrap';
+import { Button } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 
@@ -18,19 +18,22 @@ interface DayColumnProps {
   onAddMeal: (planDay: PlanDay) => void;
 }
 
+const BASE_MEAL_ROW_CLASS =
+  'meal-row bg-white d-flex align-items-center justify-content-between gap-1 border rounded-1 px-2 py-1';
+
 const getMealHighlight = (
   meal: PlanMeal,
   focusedNutrient: PlanSummaryItem | null,
   contributionsByRecipeId: Map<number, NutrientRecipeContribution>,
 ): {
   contributor: NutrientRecipeContribution | undefined;
-  cardClassName: string;
+  rowClassName: string;
   sharePercent: number;
 } => {
   if (!focusedNutrient) {
     return {
       contributor: undefined,
-      cardClassName: 'mb-1 bg-white border border-white shadow-sm',
+      rowClassName: `${BASE_MEAL_ROW_CLASS} border-light-subtle`,
       sharePercent: 0,
     };
   }
@@ -39,7 +42,7 @@ const getMealHighlight = (
   if (!contributor) {
     return {
       contributor: undefined,
-      cardClassName: 'mb-1 bg-white border border-white shadow-sm opacity-50',
+      rowClassName: `${BASE_MEAL_ROW_CLASS} border-light-subtle opacity-50`,
       sharePercent: 0,
     };
   }
@@ -51,8 +54,27 @@ const getMealHighlight = (
 
   return {
     contributor,
-    cardClassName: 'mb-1 bg-white border border-primary shadow-sm',
+    rowClassName: `${BASE_MEAL_ROW_CLASS} border-primary`,
     sharePercent,
+  };
+};
+
+const getMealMetric = (
+  meal: PlanMeal,
+  focusedNutrient: PlanSummaryItem | null,
+  contributor: NutrientRecipeContribution | undefined,
+): { label: string; isFocused: boolean } | null => {
+  if (focusedNutrient) {
+    if (!contributor) return null;
+    return {
+      label: `${String(contributor.perMealAmount)} ${focusedNutrient.unit}`,
+      isFocused: true,
+    };
+  }
+
+  return {
+    label: `${String(meal.calories)} kcal`,
+    isFocused: false,
   };
 };
 
@@ -106,98 +128,100 @@ const DayColumn: FC<DayColumnProps> = ({ planDay, focusedNutrient, onAddMeal }) 
   };
 
   return (
-    <div className="d-flex flex-column bg-light rounded border shadow-sm p-2 w-100 h-100 min-w-0">
+    <div className="d-flex flex-column bg-light rounded border p-2 w-100 h-100 min-w-0">
       {/* Day Header */}
-      <div className="mb-2 pb-2 border-bottom">
-        <div className="d-flex justify-content-between align-items-center">
-          <h6 className="mb-0 fw-bold text-dark">{planDay.dayName}</h6>
-          <span className="badge bg-secondary">
-            {sortedMeals.length} {sortedMeals.length === 1 ? 'meal' : 'meals'}
-          </span>
-        </div>
-        <div className="text-muted small mt-1">{Number(dayCalories.toFixed(1))} kcal</div>
+      <div className="d-flex justify-content-between align-items-baseline gap-2 mb-2 pb-2 border-bottom">
+        <h6 className="mb-0 fw-bold text-dark text-truncate">{planDay.dayName}</h6>
+        <span
+          className="text-muted fw-medium tabular-nums flex-shrink-0"
+          style={{ fontSize: '0.75rem' }}
+          title={`${String(sortedMeals.length)} ${sortedMeals.length === 1 ? 'meal' : 'meals'}`}
+        >
+          {Number(dayCalories.toFixed(1)).toLocaleString()} kcal
+        </span>
       </div>
 
       {/* Scheduled Meals List */}
-      <div className="flex-grow-1 pe-1">
+      <div className="flex-grow-1 d-flex flex-column gap-1 min-w-0">
         {sortedMeals.length === 0 ? (
           <div className="text-center py-2 text-muted small">No meals planned</div>
         ) : (
           sortedMeals.map((meal, index) => {
-            const { contributor, cardClassName, sharePercent } = getMealHighlight(
+            const { contributor, rowClassName, sharePercent } = getMealHighlight(
               meal,
               focusedNutrient,
               contributorByRecipeId,
             );
+            const metric = getMealMetric(meal, focusedNutrient, contributor);
             const contributionTitle =
               focusedNutrient && contributor
                 ? `${String(contributor.perMealAmount)} ${focusedNutrient.unit} (${String(sharePercent)}% of ${focusedNutrient.displayName})`
                 : undefined;
 
             return (
-              <Card key={meal.id} className={cardClassName}>
-                <Card.Body className="py-1 px-2">
-                  <div className="d-flex justify-content-between align-items-center gap-1">
-                    <div className="flex-grow-1 min-w-0 text-truncate">
-                      <span className="badge bg-light text-dark border me-1 small">
-                        #{meal.order}
-                      </span>
-                      <Link
-                        to={`/diet/recipes/${String(meal.recipe)}`}
-                        className="fw-semibold text-dark text-decoration-none small"
-                        title={meal.recipeName}
-                      >
-                        {meal.recipeName}
-                      </Link>
-                    </div>
+              <div key={meal.id} className={rowClassName} title={contributionTitle}>
+                <Link
+                  to={`/diet/recipes/${String(meal.recipe)}`}
+                  className="flex-grow-1 min-w-0 text-truncate fw-medium text-dark text-decoration-none small"
+                  title={meal.recipeName}
+                >
+                  {meal.recipeName}
+                </Link>
 
-                    {/* Move & Remove Controls */}
-                    <div className="d-flex align-items-center gap-1 flex-shrink-0">
-                      <Button
-                        variant="link"
-                        size="sm"
-                        className="p-0 text-muted"
-                        disabled={isUpdating || index === 0}
-                        title="Move Up"
-                        onClick={() => void handleMoveMeal(meal, 'up')}
-                      >
-                        <i className="bi bi-arrow-up"></i>
-                      </Button>
-                      <Button
-                        variant="link"
-                        size="sm"
-                        className="p-0 text-muted"
-                        disabled={isUpdating || index === sortedMeals.length - 1}
-                        title="Move Down"
-                        onClick={() => void handleMoveMeal(meal, 'down')}
-                      >
-                        <i className="bi bi-arrow-down"></i>
-                      </Button>
-                      <Button
-                        variant="link"
-                        size="sm"
-                        className="p-0 text-danger"
-                        title="Remove meal"
-                        onClick={() => void handleDeleteMeal(meal)}
-                      >
-                        <i className="bi bi-x-lg"></i>
-                      </Button>
-                    </div>
-                  </div>
+                <div className="meal-row-slot d-flex align-items-center justify-content-end gap-1 flex-shrink-0">
+                  {metric && (
+                    <span
+                      className={`meal-row-metric text-end text-truncate small tabular-nums ${
+                        metric.isFocused ? 'text-primary fw-semibold' : 'text-muted'
+                      }`}
+                      style={{ fontSize: '11px', lineHeight: '20px' }}
+                    >
+                      {metric.label}
+                    </span>
+                  )}
 
-                  <div
-                    className="text-truncate text-primary fw-semibold"
-                    style={{ fontSize: '11px', height: '16px', lineHeight: '16px' }}
-                    title={contributionTitle}
-                  >
-                    {focusedNutrient && contributor && (
-                      <>
-                        {contributor.perMealAmount} {focusedNutrient.unit}
-                      </>
-                    )}
+                  <div className="meal-row-actions d-flex align-items-center justify-content-end gap-1">
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="p-0 text-secondary lh-1"
+                      disabled={isUpdating || index === 0}
+                      title="Move Up"
+                      aria-label="Move Up"
+                      onClick={() => {
+                        void handleMoveMeal(meal, 'up');
+                      }}
+                    >
+                      <i className="bi bi-arrow-up" style={{ fontSize: '0.75rem' }}></i>
+                    </Button>
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="p-0 text-secondary lh-1"
+                      disabled={isUpdating || index === sortedMeals.length - 1}
+                      title="Move Down"
+                      aria-label="Move Down"
+                      onClick={() => {
+                        void handleMoveMeal(meal, 'down');
+                      }}
+                    >
+                      <i className="bi bi-arrow-down" style={{ fontSize: '0.75rem' }}></i>
+                    </Button>
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="p-0 text-danger lh-1"
+                      title="Remove meal"
+                      aria-label="Remove meal"
+                      onClick={() => {
+                        void handleDeleteMeal(meal);
+                      }}
+                    >
+                      <i className="bi bi-x-lg" style={{ fontSize: '0.75rem' }}></i>
+                    </Button>
                   </div>
-                </Card.Body>
-              </Card>
+                </div>
+              </div>
             );
           })
         )}
@@ -207,7 +231,7 @@ const DayColumn: FC<DayColumnProps> = ({ planDay, focusedNutrient, onAddMeal }) 
       <Button
         variant="outline-primary"
         size="sm"
-        className="w-100 mt-2 py-1 shadow-sm d-flex align-items-center justify-content-center gap-1"
+        className="w-100 mt-2 py-1 d-flex align-items-center justify-content-center gap-1"
         onClick={handleAddMealClick}
       >
         <i className="bi bi-plus-lg"></i>
