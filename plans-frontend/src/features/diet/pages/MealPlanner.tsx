@@ -18,7 +18,6 @@ import PlanNutritionSummary from '@/features/diet/components/PlanNutritionSummar
 import PlanWeekSection from '@/features/diet/components/PlanWeekSection';
 import TargetManagerModal from '@/features/diet/components/TargetManagerModal';
 import type { Plan, PlanDay, PlanWeek } from '@/features/diet/types/diet';
-import { getWeekTotals } from '@/features/diet/utils/planStats';
 
 interface ActiveDayTarget {
   planDay: PlanDay;
@@ -34,13 +33,6 @@ const resolveActivePlan = (allPlans: Plan[], idParam: string | undefined): Plan 
   }
 
   return allPlans.find((plan) => plan.isDefault) ?? allPlans[0] ?? null;
-};
-
-const getDeleteWeekMessage = (deleteWeekTarget: PlanWeek | null): string => {
-  if (!deleteWeekTarget) return '';
-  const { mealCount } = getWeekTotals(deleteWeekTarget);
-  const mealNoun = mealCount === 1 ? 'meal' : 'meals';
-  return `Are you sure you want to delete Week ${String(deleteWeekTarget.weekNumber)}? All ${String(mealCount)} scheduled ${mealNoun} in this week will be permanently removed.`;
 };
 
 const MealPlanner: FC = () => {
@@ -80,8 +72,8 @@ const MealPlanner: FC = () => {
     () =>
       activePlan
         ? activePlan.weeks.toSorted(
-            (firstWeek, secondWeek) => firstWeek.weekNumber - secondWeek.weekNumber,
-          )
+          (firstWeek, secondWeek) => firstWeek.weekNumber - secondWeek.weekNumber,
+        )
         : [],
     [activePlan],
   );
@@ -138,7 +130,7 @@ const MealPlanner: FC = () => {
 
   const handleRequestDeleteWeek = (week: PlanWeek): void => {
     if (sortedWeeks.length <= 1) return;
-    if (getWeekTotals(week).mealCount > 0) {
+    if (week.days.some((day) => day.meals.length > 0)) {
       setDeleteWeekTarget(week);
       return;
     }
@@ -374,7 +366,7 @@ const MealPlanner: FC = () => {
       <ConfirmModal
         show={Boolean(deleteWeekTarget)}
         title="Delete Week"
-        message={getDeleteWeekMessage(deleteWeekTarget)}
+        message={`Are you sure you want to delete Week ${String(deleteWeekTarget?.weekNumber ?? '')}? All scheduled meals in this week will be permanently removed.`}
         confirmLabel={isDeletingWeek ? 'Deleting...' : 'Delete Week'}
         variant="danger"
         onConfirm={handleDeleteWeekConfirm}

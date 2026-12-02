@@ -4,7 +4,7 @@ import { Button, Card } from 'react-bootstrap';
 
 import DayColumn from '@/features/diet/components/DayColumn';
 import type { PlanDay, PlanSummaryItem, PlanWeek } from '@/features/diet/types/diet';
-import { formatCalories, getWeekTotals } from '@/features/diet/utils/planStats';
+import { formatCalories, getWeekCalories } from '@/features/diet/utils/planStats';
 
 interface PlanWeekSectionProps {
   week: PlanWeek;
@@ -27,7 +27,7 @@ const PlanWeekSection: FC<PlanWeekSectionProps> = ({
     () => week.days.toSorted((firstDay, secondDay) => firstDay.dayOfWeek - secondDay.dayOfWeek),
     [week.days],
   );
-  const { calories } = useMemo(() => getWeekTotals(week), [week]);
+  const weekCalories = useMemo(() => getWeekCalories(week), [week]);
 
   return (
     <Card className="shadow-sm border-0 mb-3">
@@ -35,7 +35,7 @@ const PlanWeekSection: FC<PlanWeekSectionProps> = ({
         <div className="d-flex align-items-center gap-2">
           <h6 className="mb-0 fw-bold text-dark">Week {week.weekNumber}</h6>
           <span className="badge bg-primary-subtle text-primary tabular-nums">
-            {formatCalories(calories)}
+            {formatCalories(weekCalories)}
           </span>
         </div>
 
