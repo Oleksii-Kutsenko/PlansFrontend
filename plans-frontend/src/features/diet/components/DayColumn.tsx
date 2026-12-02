@@ -22,29 +22,31 @@ interface DayColumnProps {
 const BASE_MEAL_ROW_CLASS =
   'meal-row bg-white d-flex align-items-center justify-content-between gap-1 border rounded-1 px-2 py-1';
 
-const getMealHighlight = (
+interface MealDisplay {
+  rowClassName: string;
+  metricLabel: string | null;
+  title: string | undefined;
+}
+
+const getMealDisplay = (
   meal: PlanMeal,
   focusedNutrient: PlanSummaryItem | null,
   contributionsByRecipeId: Map<number, NutrientRecipeContribution>,
-): {
-  contributor: NutrientRecipeContribution | undefined;
-  rowClassName: string;
-  sharePercent: number;
-} => {
+): MealDisplay => {
   if (!focusedNutrient) {
     return {
-      contributor: undefined,
       rowClassName: `${BASE_MEAL_ROW_CLASS} border-light-subtle`,
-      sharePercent: 0,
+      metricLabel: `${String(meal.calories)} kcal`,
+      title: undefined,
     };
   }
 
   const contributor = contributionsByRecipeId.get(meal.recipe);
   if (!contributor) {
     return {
-      contributor: undefined,
       rowClassName: `${BASE_MEAL_ROW_CLASS} border-light-subtle opacity-50`,
-      sharePercent: 0,
+      metricLabel: null,
+      title: undefined,
     };
   }
 
@@ -52,30 +54,12 @@ const getMealHighlight = (
     focusedNutrient.actualAmount > 0
       ? Math.round((contributor.perMealAmount / focusedNutrient.actualAmount) * 100)
       : 0;
+  const amountLabel = `${String(contributor.perMealAmount)} ${focusedNutrient.unit}`;
 
   return {
-    contributor,
     rowClassName: `${BASE_MEAL_ROW_CLASS} border-primary`,
-    sharePercent,
-  };
-};
-
-const getMealMetric = (
-  meal: PlanMeal,
-  focusedNutrient: PlanSummaryItem | null,
-  contributor: NutrientRecipeContribution | undefined,
-): { label: string; isFocused: boolean } | null => {
-  if (focusedNutrient) {
-    if (!contributor) return null;
-    return {
-      label: `${String(contributor.perMealAmount)} ${focusedNutrient.unit}`,
-      isFocused: true,
-    };
-  }
-
-  return {
-    label: `${String(meal.calories)} kcal`,
-    isFocused: false,
+    metricLabel: amountLabel,
+    title: `${amountLabel} (${String(sharePercent)}% of ${focusedNutrient.displayName})`,
   };
 };
 
@@ -145,19 +129,14 @@ const DayColumn: FC<DayColumnProps> = ({ planDay, focusedNutrient, onAddMeal }) 
           <div className="text-center py-2 text-muted small">No meals planned</div>
         ) : (
           sortedMeals.map((meal, index) => {
-            const { contributor, rowClassName, sharePercent } = getMealHighlight(
+            const { rowClassName, metricLabel, title } = getMealDisplay(
               meal,
               focusedNutrient,
               contributorByRecipeId,
             );
-            const metric = getMealMetric(meal, focusedNutrient, contributor);
-            const contributionTitle =
-              focusedNutrient && contributor
-                ? `${String(contributor.perMealAmount)} ${focusedNutrient.unit} (${String(sharePercent)}% of ${focusedNutrient.displayName})`
-                : undefined;
 
             return (
-              <div key={meal.id} className={rowClassName} title={contributionTitle}>
+              <div key={meal.id} className={rowClassName} title={title}>
                 <Link
                   to={`/diet/recipes/${String(meal.recipe)}`}
                   className="flex-grow-1 min-w-0 text-truncate fw-medium text-dark text-decoration-none small"
@@ -167,14 +146,14 @@ const DayColumn: FC<DayColumnProps> = ({ planDay, focusedNutrient, onAddMeal }) 
                 </Link>
 
                 <div className="meal-row-slot d-flex align-items-center justify-content-end gap-1 flex-shrink-0">
-                  {metric && (
+                  {metricLabel && (
                     <span
                       className={`meal-row-metric text-end text-truncate small tabular-nums ${
-                        metric.isFocused ? 'text-primary fw-semibold' : 'text-muted'
+                        focusedNutrient ? 'text-primary fw-semibold' : 'text-muted'
                       }`}
                       style={{ fontSize: '11px', lineHeight: '20px' }}
                     >
-                      {metric.label}
+                      {metricLabel}
                     </span>
                   )}
 
