@@ -8,6 +8,10 @@ import type {
   UserNutrientTarget,
 } from '@/features/diet/types/diet';
 import {
+  type ReturnLocationState,
+  useMealPlannerReturnState,
+} from '@/features/diet/utils/recipeNavigation';
+import {
   formatChangedTargetDefaults,
   formatSummaryTargetLabel,
 } from '@/features/diet/utils/targetFormat';
@@ -73,7 +77,10 @@ const aggregateIngredients = (nutrient: PlanSummaryItem): AggregatedIngredient[]
   );
 };
 
-const renderRecipeTable = (nutrient: PlanSummaryItem): ReactElement => (
+const renderRecipeTable = (
+  nutrient: PlanSummaryItem,
+  returnState: ReturnLocationState,
+): ReactElement => (
   <Table size="sm" hover className="mb-0 align-middle" style={{ tableLayout: 'fixed' }}>
     <colgroup>
       <col style={{ width: '25%' }} />
@@ -107,6 +114,7 @@ const renderRecipeTable = (nutrient: PlanSummaryItem): ReactElement => (
             <td className="small">
               <Link
                 to={`/diet/recipes/${String(recipeContribution.recipeId)}`}
+                state={returnState}
                 className="fw-semibold text-dark text-decoration-none d-block text-truncate"
                 title={recipeContribution.recipeName}
               >
@@ -163,6 +171,7 @@ const renderRecipeTable = (nutrient: PlanSummaryItem): ReactElement => (
 const renderIngredientTable = (
   nutrient: PlanSummaryItem,
   aggregatedIngredients: AggregatedIngredient[],
+  returnState: ReturnLocationState,
 ): ReactElement => (
   <Table size="sm" hover className="mb-0 align-middle" style={{ tableLayout: 'fixed' }}>
     <colgroup>
@@ -213,6 +222,7 @@ const renderIngredientTable = (
                   <Link
                     key={recipeContribution.recipeId}
                     to={`/diet/recipes/${String(recipeContribution.recipeId)}`}
+                    state={returnState}
                     className="text-decoration-none text-truncate"
                     style={{ maxWidth: '100%' }}
                   >
@@ -236,6 +246,7 @@ const renderIngredientTable = (
 
 const FocusedNutrientPanel: FC<FocusedNutrientPanelProps> = ({ nutrient, targetInfo, onClose }) => {
   const [viewMode, setViewMode] = useState<'recipe' | 'ingredient'>('recipe');
+  const returnState = useMealPlannerReturnState();
 
   const aggregatedIngredients = useMemo(() => aggregateIngredients(nutrient), [nutrient]);
 
@@ -304,11 +315,13 @@ const FocusedNutrientPanel: FC<FocusedNutrientPanelProps> = ({ nutrient, targetI
           </div>
         )}
 
-        {nutrient.contributors.length > 0 && viewMode === 'recipe' && renderRecipeTable(nutrient)}
+        {nutrient.contributors.length > 0 &&
+          viewMode === 'recipe' &&
+          renderRecipeTable(nutrient, returnState)}
 
         {nutrient.contributors.length > 0 &&
           viewMode === 'ingredient' &&
-          renderIngredientTable(nutrient, aggregatedIngredients)}
+          renderIngredientTable(nutrient, aggregatedIngredients, returnState)}
       </div>
     </div>
   );

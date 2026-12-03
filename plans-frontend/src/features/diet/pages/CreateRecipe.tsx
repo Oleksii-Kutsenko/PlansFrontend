@@ -42,6 +42,9 @@ export const CreateRecipe: FC = () => {
         isSubmitting={isCreating}
         submitButtonLabel="Create Recipe"
         onSubmit={handleCreateSubmit}
+        onCancel={() => {
+          void navigate('/diet/recipes');
+        }}
       />
     </Container>
   );

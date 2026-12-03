@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 
 import type { CreateRecipePayload } from '@/features/diet/types/diet';
+import { useRecipeReturnState } from '@/features/diet/utils/recipeNavigation';
 
 import { useFetchRecipeQuery, useUpdateRecipeMutation } from '../api/dietApi';
 import RecipeForm, { type RecipeFormValues } from '../components/RecipeForm';
@@ -11,6 +12,7 @@ import RecipeForm, { type RecipeFormValues } from '../components/RecipeForm';
 export const EditRecipe: FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const returnState = useRecipeReturnState();
   const recipeId = Number(id);
 
   const { data: recipe, isLoading: isFetching, isError } = useFetchRecipeQuery(recipeId);
@@ -21,7 +23,7 @@ export const EditRecipe: FC = () => {
     try {
       await updateRecipe({ id: recipeId, data: payload }).unwrap();
       toast.success(`Updated recipe "${payload.name}" successfully!`);
-      void navigate(`/diet/recipes/${String(recipeId)}`);
+      void navigate(`/diet/recipes/${String(recipeId)}`, { state: returnState });
     } catch {
       toast.error('Failed to update recipe. Please try again.');
     }
@@ -64,6 +66,7 @@ export const EditRecipe: FC = () => {
       <div className="mb-4">
         <Link
           to={`/diet/recipes/${String(recipeId)}`}
+          state={returnState}
           className="text-decoration-none text-secondary d-inline-flex align-items-center mb-2"
         >
           <i className="bi bi-arrow-left me-1"></i> Back to Recipe
@@ -77,6 +80,9 @@ export const EditRecipe: FC = () => {
         isSubmitting={isUpdating}
         submitButtonLabel="Save Changes"
         onSubmit={handleUpdateSubmit}
+        onCancel={() => {
+          void navigate(`/diet/recipes/${String(recipeId)}`, { state: returnState });
+        }}
       />
     </Container>
   );

@@ -2,7 +2,6 @@ import { type FC, useEffect, useMemo, useState } from 'react';
 import { Button, Card, Col, Form, InputGroup, Row, Spinner } from 'react-bootstrap';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
 import AsyncSelect from 'react-select/async';
 import { toast } from 'react-toastify';
 
@@ -53,6 +52,7 @@ interface RecipeFormProps {
   isSubmitting: boolean;
   submitButtonLabel: string;
   onSubmit: (payload: CreateRecipePayload) => Promise<void>;
+  onCancel: () => void;
 }
 
 const RecipeForm: FC<RecipeFormProps> = ({
@@ -60,8 +60,8 @@ const RecipeForm: FC<RecipeFormProps> = ({
   isSubmitting,
   submitButtonLabel,
   onSubmit,
+  onCancel,
 }) => {
-  const navigate = useNavigate();
   const [isInitialized, setIsInitialized] = useState(false);
 
   useFetchNutrientsQuery();
@@ -338,13 +338,7 @@ const RecipeForm: FC<RecipeFormProps> = ({
       </Card>
 
       <div className="d-flex justify-content-end gap-2">
-        <Button
-          variant="outline-secondary"
-          disabled={isSubmitting}
-          onClick={() => {
-            void navigate('/diet/recipes');
-          }}
-        >
+        <Button variant="outline-secondary" disabled={isSubmitting} onClick={onCancel}>
           Cancel
         </Button>
         <Button variant="primary" type="submit" disabled={isSubmitting}>

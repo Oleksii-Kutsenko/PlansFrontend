@@ -12,6 +12,7 @@ import type {
   PlanSummaryItem,
 } from '@/features/diet/types/diet';
 import { formatCalories, sumMealsCalories } from '@/features/diet/utils/planStats';
+import { useMealPlannerReturnState } from '@/features/diet/utils/recipeNavigation';
 
 interface DayColumnProps {
   planDay: PlanDay;
@@ -65,6 +66,7 @@ const getMealDisplay = (
 
 const DayColumn: FC<DayColumnProps> = ({ planDay, focusedNutrient, onAddMeal }) => {
   const [updatePlanMeal, { isLoading: isUpdating }] = useUpdatePlanMealMutation();
+  const returnState = useMealPlannerReturnState();
   const [deletePlanMeal] = useDeletePlanMealMutation();
 
   const sortedMeals = useMemo(
@@ -139,6 +141,7 @@ const DayColumn: FC<DayColumnProps> = ({ planDay, focusedNutrient, onAddMeal }) 
               <div key={meal.id} className={rowClassName} title={title}>
                 <Link
                   to={`/diet/recipes/${String(meal.recipe)}`}
+                  state={returnState}
                   className="flex-grow-1 min-w-0 text-truncate fw-medium text-dark text-decoration-none small"
                   title={meal.recipeName}
                 >

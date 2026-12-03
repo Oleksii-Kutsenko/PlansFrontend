@@ -4,12 +4,18 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 
 import ConfirmModal from '@/components/ConfirmModal';
+import {
+  resolveRecipeReturnTarget,
+  useRecipeReturnState,
+} from '@/features/diet/utils/recipeNavigation';
 
 import { useDeleteRecipeMutation, useFetchRecipeQuery } from '../api/dietApi';
 import { RecipeNutrientBreakdown } from '../components/RecipeNutrientBreakdown';
 
 export const RecipeDetail: FC = () => {
   const { id } = useParams<{ id: string }>();
+  const returnState = useRecipeReturnState();
+  const returnTarget = resolveRecipeReturnTarget(returnState);
   const navigate = useNavigate();
   const recipeId = Number(id);
 
@@ -31,7 +37,7 @@ export const RecipeDetail: FC = () => {
     try {
       await deleteRecipe(recipeId).unwrap();
       toast.success('Recipe deleted successfully!');
-      void navigate('/diet/recipes');
+      void navigate(returnTarget.backTo);
     } catch {
       toast.error('Failed to delete recipe. Please try again.');
     }
@@ -51,8 +57,8 @@ export const RecipeDetail: FC = () => {
     return (
       <Container className="py-5">
         <div className="alert alert-danger">Recipe not found. It may have been deleted.</div>
-        <Link to="/diet/recipes" className="btn btn-outline-secondary mt-2">
-          Back to Recipes
+        <Link to={returnTarget.backTo} className="btn btn-outline-secondary mt-2">
+          {returnTarget.backLabel}
         </Link>
       </Container>
     );
@@ -64,10 +70,10 @@ export const RecipeDetail: FC = () => {
       <div className="d-flex flex-wrap justify-content-between align-items-start mb-4 gap-2">
         <div>
           <Link
-            to="/diet/recipes"
+            to={returnTarget.backTo}
             className="text-decoration-none text-secondary d-inline-flex align-items-center mb-2"
           >
-            <i className="bi bi-arrow-left me-1"></i> Back to Recipes
+            <i className="bi bi-arrow-left me-1"></i> {returnTarget.backLabel}
           </Link>
           <h2 className="fw-bold mb-1">{recipe.name}</h2>
           <small className="text-muted">
@@ -75,7 +81,11 @@ export const RecipeDetail: FC = () => {
           </small>
         </div>
         <div className="d-flex gap-2">
-          <Link to={`/diet/recipes/${String(recipeId)}/edit`} className="btn btn-outline-primary">
+          <Link
+            to={`/diet/recipes/${String(recipeId)}/edit`}
+            state={returnState}
+            className="btn btn-outline-primary"
+          >
             <i className="bi bi-pencil me-1"></i> Edit
           </Link>
           <Button
